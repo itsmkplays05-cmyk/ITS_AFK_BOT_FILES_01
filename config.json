@@ -6,7 +6,7 @@
   "radarRange": 48,                                 // radar range in blocks (8 - 128)
 
   // ----- server (all three bots join this) -----
-  "server": "divine-gg.mcsh.gg:25565", // ip:port (e.g. 148.113.6.34:10303)
+  "server": "divine-gg.mcsh.gg:25565", // ip:port (e.g. divine-gg.mcsh.gg:25565)
   "usernames": ["ITS_GG_01", "ITS_GG_02", "ITS_GG_03"],  // one name per bot (offline mode: any name; microsoft: account e-mails)
   "auth": "offline",                                // "offline" (cracked) or "microsoft" (premium)
   "version": "",                                    // "" = automatic, or "1.21.4", "26.1" ...
