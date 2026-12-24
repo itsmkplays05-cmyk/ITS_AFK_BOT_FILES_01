@@ -369,11 +369,12 @@ function renderMenu(){if($('#mm').hidden)return;const R0=SYS.rot||{},forced=!!R0
   <div class="mms">Play together for</div><div class="mmd">${mmDur.map(d=>`<button class="ab ${MMD===d[0]?'on':''}" data-mm="dur" data-v="${d[0]}">${d[1]}</button>`).join('')}</div>
   <div class="mmg"><button class="ab pri" data-mm="all">${IC('users')}<span>Join all 3 together</span></button><button class="ab dng" data-mm="stopall">${IC('stop')}<span>Leave all (disable)</span></button>
    <button class="ab" data-mm="shifts">${IC('repeat')}<span>Back to shifts</span></button><button class="ab" data-mm="rotate">${IC('refresh')}<span>Switch shift now</span></button>
-   <button class="ab" data-mm="startall">${IC('play')}<span>Enable all bots</span></button><button class="ab" data-mm="x">${IC('x')}<span>Close</span></button></div>
+   <button class="ab" data-mm="startall">${IC('play')}<span>Enable all bots</span></button><button class="ab" data-mm="ip">${IC('refresh')}<span>Change server IP</span></button><button class="ab" data-mm="x">${IC('x')}<span>Close</span></button></div>
   <div class="mms">Game mode (all online bots)</div><div class="mmd">${['survival','creative','spectator','adventure'].map(m=>`<button class="ab" data-mm="gm" data-v="${m}">${m[0].toUpperCase()+m.slice(1)}</button>`).join('')}<button class="ab" data-mm="skinall">${IC('eye')}<span>Skin for all</span></button></div>
   <div class="mmi">${esc(info)}</div></div>`}
 $('#mm').addEventListener('click',e=>{const b=e.target.closest('[data-mm]');if(!b||b.disabled)return;const a=b.dataset.mm,id=b.dataset.id;
- if(a==='x')closeMenu();else if(a==='dur'){MMD=+b.dataset.v;renderMenu()}else if(a==='all')gapi('all',MMD);else if(a==='open'){closeMenu();pick(id)}
+ if(a==='ip'){api('GET','/api/server').then(r=>{if(!r||r.error)return;const v=window.prompt('Server ip:port',r.server);if(v&&v.trim()!==r.server)api('POST','/api/server',{server:v.trim()}).then(x=>toast(x.error||'Server IP saved'))})}
+ else if(a==='x')closeMenu();else if(a==='dur'){MMD=+b.dataset.v;renderMenu()}else if(a==='all')gapi('all',MMD);else if(a==='open'){closeMenu();pick(id)}
  else if(a==='en')api('POST','/api/bots/'+id+'/start',{}).then(()=>poll());else if(a==='dis')api('POST','/api/bots/'+id+'/stop',{}).then(()=>poll());else if(a==='re')api('POST','/api/bots/'+id+'/restart',{}).then(()=>poll());
  else if(a==='skin')api('POST','/api/bots/'+id+'/skin',{}).then(r=>r&&r.error&&toast(r.error));else if(a==='gm')api('POST','/api/group',{action:'gamemode',mode:b.dataset.v});else if(a==='skinall')api('POST','/api/group',{action:'skin'});
  else gapi(a)});

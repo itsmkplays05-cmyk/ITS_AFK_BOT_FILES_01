@@ -27,7 +27,7 @@ function parseJSONC(t){let o='',i=0,q=false;
   o+=c;i++}
  return JSON.parse(o.replace(/,(\s*[}\]])/g,'$1'))}
 // ---------- panel.json (panel-wide settings) ----------
-const PDEF={title:'Its Bot Panel',password:'',passwordSalt:'',radarRange:32,maxLogLines:500,server:'ITS-FRIEND-ONLY-SMP.aternos.me:37984',
+const PDEF={title:'Its Bot Panel',password:'',passwordSalt:'',radarRange:32,maxLogLines:500,server:'',
  rotation:{enabled:true,stayMinutes:60,overlapSeconds:20,groupTimes:['00:00'],groupMinutes:60,timezone:'Asia/Kolkata'}};
 const isO=x=>x&&typeof x==='object'&&!Array.isArray(x);
 const merge=(a,b)=>{const o={...a};for(const k in b)o[k]=isO(b[k])&&isO(a[k])?merge(a[k],b[k]):b[k];return o};
@@ -55,6 +55,7 @@ function loadAll(){let files=[],UN=null;
  try{const cj=path.join(CDIR,'config.json');if(fs.existsSync(cj)){UN=parseJSONC(fs.readFileSync(cj,'utf8'));files=(Array.isArray(UN.usernames)?UN.usernames:[]).slice(0,3).map((u,i)=>'bot'+(i+1)+'.json')}}catch{UN=null}
  if(!UN)try{files=fs.readdirSync(CDIR).filter(f=>/^bot[\w-]*\.json$/i.test(f)).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).slice(0,3)}catch{}
  const sig=files.concat(['panel.json','config.json']).map(f=>{try{return f+fs.statSync(path.join(CDIR,f)).mtimeMs}catch{return f}}).join('|');if(sig===LSIG&&cfgs.length)return;LSIG=sig;loadPanel();
+ const old=cfgs;
  cfgs=files.map(f=>{const id=f.replace(/\.json$/i,'');let c,err='';
   try{const ix=files.indexOf(f),raw=UN?Object.assign({},UN,{username:String(UN.usernames[ix]),name:String(UN.usernames[ix])}):parseJSONC(fs.readFileSync(path.join(CDIR,f),'utf8')),fl={};if(UN){delete raw.usernames;delete raw.panelPassword}
    // simple config: on/off switches (roam, afk, autoEat, fight) and short keys are mapped onto the internal settings
@@ -75,7 +76,18 @@ function loadAll(){let files=[],UN=null;
    if(err.startsWith('Set ')&&String(c.host||'').trim()&&String(c.username||'').trim())err=''}
   c.id=id;c.file=f;c.err=err;c.name=c.name||id;c.port=+c.port||25565;
   // allow "host": "play.server.net:25566" and strip protocol/spaces
-  let h=String(c.host||'').trim().replace(/^[a-z]+:\/\//i,'').replace(/\/+$/,'');const m=/^([^:\s]+):(\d{1,5})$/.exec(h);if(m){h=m[1];if(!c.port||c.port===25565)c.port=+m[2]}c.host=h;return c})}
+  let h=String(c.host||'').trim().replace(/^[a-z]+:\/\//i,'').replace(/\/+$/,'');const m=/^([^:\s]+):(\d{1,5})$/.exec(h);if(m){h=m[1];if(!c.port||c.port===25565)c.port=+m[2]}c.host=h;return c})
+ // server address changed (panel or file edit): reconnect online bots and allow the skin again
+ const moved=cfgs.filter(c=>old.some(o=>o.id===c.id&&(o.host!==c.host||o.port!==c.port)));
+ if(moved.length)setTimeout(()=>{for(const c of moved){delete SKD[String(c.username).toLowerCase()];log(c.id,'Server changed to '+c.host+':'+c.port,'sys');if(R(c.id).bot)restartBot(c.id);else R(c.id).nextTry=0}},0)}
+// write the new address into config.json (comments are kept)
+function setServer(v){v=String(v||'').trim();const m=/^([A-Za-z0-9._-]+)(?::(\d{1,5}))?$/.exec(v);
+ if(!m||(m[2]&&(+m[2]<1||+m[2]>65535)))return 'Wrong format. Use ip:port';
+ if(Object.keys(process.env).some(k=>/^(MC|BOT\d+)_(HOST|PORT)$/.test(k)&&process.env[k].trim()))return 'An environment variable (MC_HOST / BOT1_HOST ...) is overriding the config. Remove it first';
+ const f=path.join(CDIR,'config.json');
+ try{const t=fs.readFileSync(f,'utf8'),re=/^(\s*"server"\s*:\s*)"[^"\r\n]*"/m;if(!re.test(t))return 'No "server" line in config.json';
+  const n=t.replace(re,(x,p)=>p+JSON.stringify(v));parseJSONC(n);fs.writeFileSync(f,n)}catch(e){return 'config.json error: '+e.message}
+ LSIG='';loadAll();return ''}
 loadAll();setInterval(loadAll,5000);
 const R=id=>rt[id]||(rt[id]={bot:null,status:'stopped',lg:null,timers:[],want:false,cd:{},fails:0,reconnects:0});
 const cfg=id=>cfgs.find(c=>c.id===id);
@@ -533,6 +545,8 @@ if(u==='/api/bots'&&q.method==='GET')return json(cfgs.map(view));
   if(a==='gamemode'||a==='skin'){let i=0;for(const c of cfgs){const bt=R(c.id).bot;if(bt&&bt.entity&&isOn(c.id)){const k=i++;setTimeout(()=>{if(R(c.id).bot!==bt)return;if(a==='skin')skinSend(c.id,bt,true);else if(/^(survival|creative|spectator|adventure)$/.test(b.mode)){bt.chat('/gamemode '+b.mode);log(c.id,'> /gamemode '+b.mode,'cmd')}},k*1500)}}return json({ok:1})}
   return json({error:'bad'},400)}
  if(u==='/api/clear'&&q.method==='POST'){const b=await body(q);if(cfg(b.id)){LG(b.id).clear();return json({ok:1})}return json({error:'no bot'},404)}
+ if(u==='/api/server'&&q.method==='GET')return json({server:String(PCFG.server||'')});
+ if(u==='/api/server'&&q.method==='POST'){const b=await body(q),er=setServer(b.server);return er?json({error:er},400):json({ok:1})}
  if(u==='/api/reload'&&q.method==='POST'){loadAll();return json({ok:1,bots:cfgs.length})}
 
  m=u.match(/^\/api\/bots\/([\w-]+)\/(\w+)$/);if(!m||q.method!=='POST')return json({error:'not found'},404);
